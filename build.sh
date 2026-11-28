@@ -177,12 +177,6 @@ if true; then
         echo "target_cpu = \"$cpu\""
         echo 'default_min_sdk_version = 29'   # global arg; the per-target value is set in patches 0022/0024/0025
         echo 'system_webview_package_name = "app.vanadium.webview"'
-        # Vanadium sets this false (GrapheneOS ships 64-bit only). A 64-bit-only WebView
-        # cannot be loaded by a 32-bit app process: the provider init throws, the app
-        # retries, and the retry dies with "Already registered a list of actions in this
-        # process". The working ungoogled build left it at Chromium's default (true) and
-        # its APK carried both lib/arm64-v8a and lib/armeabi-v7a.
-        echo 'enable_android_secondary_abi = true'
         # Keep Vanadium's is_official_build = true: //build/config/android/config.gni sets
         # debuggable_apks = !is_official_build, so turning it off shipped a debuggable
         # WebView. Official-ness does not force ThinLTO or CFI - those stay off below.
