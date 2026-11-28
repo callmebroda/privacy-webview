@@ -5,14 +5,20 @@ RUN="${SOURCE_RUN_ID:-$GITHUB_RUN_ID}"
 API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
 AUTH=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
 
-meta=$(curl -fsSL "${AUTH[@]}" "${API}/actions/runs/${RUN}/artifacts?name=build-tree-${ARCH}")
+# Resuming is best-effort. The default GITHUB_TOKEN cannot read another run's
+# artifacts (it returns 404), so a missing/unreachable tree must NOT kill the job -
+# fall through and let the build script do a cold start instead.
+if ! meta=$(curl -fsSL "${AUTH[@]}" "${API}/actions/runs/${RUN}/artifacts?name=build-tree-${ARCH}" 2>/dev/null); then
+    echo "::warning::cannot read artifacts of run ${RUN} (404 - the built-in token is scoped to its own run); starting a cold build instead"
+    exit 0
+fi
 read -r AID ASIZE <<< "$(python3 -c "
 import json,sys
 arts=json.loads(sys.argv[1])['artifacts']
 print(arts[0]['id'], arts[0]['size_in_bytes']) if arts else print('', '')" "$meta")"
 if [ -z "${AID}" ]; then
-    echo "FATAL: run ${RUN} has no build-tree-${ARCH} artifact to resume from"
-    exit 1
+    echo "::warning::run ${RUN} has no build-tree-${ARCH} artifact; starting a cold build instead"
+    exit 0
 fi
 echo "artifact ${AID}: ${ASIZE} bytes from run ${RUN}"
 

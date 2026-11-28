@@ -22,6 +22,10 @@ mkdir -p "$REL"
 WV_IN=$(find "$OUT/apks" -maxdepth 1 -name "VanadiumWebView*.apk" | head -1)
 [ -n "$WV_IN" ] || WV_IN=$(find "$OUT/apks" -maxdepth 1 -name "SystemWebView*.apk" | head -1)
 [ -n "$WV_IN" ] || { echo "FATAL: no VanadiumWebView*/SystemWebView* APK under $OUT/apks (webview target not built?)"; exit 1; }
+# Everything downstream uses this one name; hardcoding SystemWebView_<arch>.apk here was
+# what broke the Vanadium run at the sha256sum step.
+OUT_NAME="$(basename "$WV_IN" .apk)_${ARCH}.apk"
+OUT_APK="$REL/$OUT_NAME"
 
 KS="${UGC_KEYSTORE:-}"
 KS_ALIAS="${UGC_KEYSTORE_ALIAS:-key0}"
@@ -34,7 +38,9 @@ if [ -x "$_TREE_JDK/java" ]; then
     export JAVA_HOME
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
-KEYTOOL="${KEYTOOL:-$([ -x "$_TREE_JDK/keytool" ] && echo "$_TREE_JDK/keytool" || command -v keytool)}"
+# `command -v` fails when there is no JDK on PATH, and under `set -e` that kills the
+# script even on the no-keystore path where keytool is never used.
+KEYTOOL="${KEYTOOL:-$([ -x "$_TREE_JDK/keytool" ] && echo "$_TREE_JDK/keytool" || command -v keytool || true)}"
 
 if [ -n "$KS" ] && [ -f "$KS" ] && [ -n "$KS_PASSFILE" ] && [ -f "$KS_PASSFILE" ]; then
     [ -n "${APKSIGNER:-}" ] && [ -x "$APKSIGNER" ] || { echo "FATAL: apksigner not found"; exit 1; }
@@ -42,31 +48,35 @@ if [ -n "$KS" ] && [ -f "$KS" ] && [ -n "$KS_PASSFILE" ] && [ -f "$KS_PASSFILE" 
     "$APKSIGNER" sign --ks "$KS" --ks-key-alias "$KS_ALIAS" \
         --ks-pass "pass:$PW" --key-pass "pass:$PW" \
         --in "$WV_IN" --out "$REL/$(basename "$WV_IN" .apk)_${ARCH}.apk"
-    WFP=$("$APKSIGNER" verify --print-certs "$REL/SystemWebView_${ARCH}.apk" 2>/dev/null \
+    WFP=$("$APKSIGNER" verify --print-certs "$OUT_APK" 2>/dev/null \
           | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}' \
           | sed 's/../&:/g; s/:$//' | tr 'a-f' 'A-F' || true)
     KFP=$("$KEYTOOL" -list -keystore "$KS" -alias "$KS_ALIAS" -storepass "$PW" -v 2>/dev/null \
           | grep -m1 "SHA256:" | awk '{print $2}' || true)
     [ "$WFP" = "$KFP" ] || { echo "FATAL: signed WebView cert != keystore (apk=$WFP key=$KFP)"; exit 1; }
-    echo "signed SystemWebView as $KS_ALIAS ($KFP)"
+    echo "signed $OUT_NAME as $KS_ALIAS ($KFP)"
 else
     echo "WARN: no keystore supplied, copying build output as-is (NOT release-signed)."
-    cp "$WV_IN" "$REL/$(basename "$WV_IN" .apk)_${ARCH}.apk"
+    cp "$WV_IN" "$OUT_APK"
 fi
 
 ( cd "$REL"
-  if [ -f sha256sums.txt ]; then grep -v "  SystemWebView_${ARCH}[._]" sha256sums.txt > sha256sums.new || : ; fi
-  sha256sum "SystemWebView_${ARCH}.apk" >> sha256sums.new
+  if [ -f sha256sums.txt ]; then grep -vF "  $OUT_NAME" sha256sums.txt > sha256sums.new || : ; fi
+  sha256sum "$OUT_NAME" >> sha256sums.new
   sort -k2 sha256sums.new -o sha256sums.txt
   rm -f sha256sums.new )
 
 echo "=== assembled $REL ($ARCH) ==="
 ls -lh "$REL" | sed 's/^/  /'
 
-DN=$("$APKSIGNER" verify --print-certs "$REL/SystemWebView_${ARCH}.apk" 2>/dev/null \
+DN=""
+SHA=""
+if [ -n "${APKSIGNER:-}" ] && [ -x "${APKSIGNER:-}" ]; then
+DN=$("$APKSIGNER" verify --print-certs "$OUT_APK" 2>/dev/null \
      | grep -m1 "certificate DN" | cut -d: -f2- | sed 's/^ *//' || true)
-SHA=$("$APKSIGNER" verify --print-certs "$REL/SystemWebView_${ARCH}.apk" 2>/dev/null \
+SHA=$("$APKSIGNER" verify --print-certs "$OUT_APK" 2>/dev/null \
       | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}' || true)
+fi
 case "$DN" in
     *"Android Debug"*|"") echo "=== SIGNING: DEBUG-SIGNED — DO NOT PUBLISH ===" ;;
     *)                    echo "=== SIGNING: release key ===" ;;
