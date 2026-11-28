@@ -27,6 +27,12 @@ while [ $# -gt 0 ]; do
 done
 
 VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.92}
+# Chromium bakes the WebView package name into its asset filenames
+# (assets/chrome_100_percent.pak+<package>+) so they cannot collide with the
+# embedding app. Renaming the package in the APK afterwards leaves those suffixes
+# pointing at the old name and the runtime cannot find its own assets. Set this to
+# the package you actually want; the manifest and the asset suffixes then agree.
+WEBVIEW_PACKAGE_NAME=${WEBVIEW_PACKAGE_NAME:-app.vanadium.webview}
 CHROMIUM_TAG=${CHROMIUM_TAG:-$VANADIUM_VERSION}
 # All patches are applied. 0025 (the webview target) needs context lines that 0024
 # adds to vanadium/BUILD.gn, so nothing can be skipped without breaking the series.
@@ -176,7 +182,7 @@ if true; then
         echo 'target_os = "android"'
         echo "target_cpu = \"$cpu\""
         echo 'default_min_sdk_version = 29'   # global arg; the per-target value is set in patches 0022/0024/0025
-        echo 'system_webview_package_name = "app.vanadium.webview"'
+        echo "system_webview_package_name = \"$WEBVIEW_PACKAGE_NAME\""
         # Keep Vanadium's is_official_build = true: //build/config/android/config.gni sets
         # debuggable_apks = !is_official_build, so turning it off shipped a debuggable
         # WebView. Official-ness does not force ThinLTO or CFI - those stay off below.
