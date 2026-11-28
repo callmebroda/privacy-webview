@@ -33,6 +33,10 @@ VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.92}
 # pointing at the old name and the runtime cannot find its own assets. Set this to
 # the package you actually want; the manifest and the asset suffixes then agree.
 WEBVIEW_PACKAGE_NAME=${WEBVIEW_PACKAGE_NAME:-app.vanadium.webview}
+# SHA-256 of the certificate that signs the config APK (and the WebView). Baked into
+# ConfigInfo so only a config package signed by this key is trusted. Set to "" to skip
+# verification entirely.
+CONFIG_APK_CERTDIGEST=${CONFIG_APK_CERTDIGEST:-5859f4a978958f22b738fb141ab2b8626c728b327b7f99e7e76028d6de0afde4}
 CHROMIUM_TAG=${CHROMIUM_TAG:-$VANADIUM_VERSION}
 # All patches are applied. 0025 (the webview target) needs context lines that 0024
 # adds to vanadium/BUILD.gn, so nothing can be skipped without breaking the series.
@@ -179,18 +183,15 @@ old = """    private static boolean verifyPackage(Context ctx, String pkgName, b
                 pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
     }"""
 new = """    private static boolean verifyPackage(Context ctx, String pkgName, byte[] sha256CertDigestBytes) {
-        // Backport change: the certificate is not checked. Vanadium verifies its config
-        // package against a digest baked in at build time, which forces a specific signing
-        // key and, on Android 10/11, throws NullPointerException from
-        // PackageManagerService.hasSigningCertificate() when the package is absent.
-        // Accept any installed package instead; the config is then parsed normally.
+        // Backport change: on Android 10/11 PackageManagerService.hasSigningCertificate()
+        // dereferences a null AndroidPackage and throws NullPointerException across the
+        // binder when the queried package is absent, which killed WebView provider init.
+        // Later releases return false. Treat any failure as "unverified" and carry on.
         try {
-            ctx.getPackageManager().getPackageInfo(pkgName, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
+            return ctx.getPackageManager().hasSigningCertificate(
+                    pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
         } catch (RuntimeException e) {
-            Log.w(TAG, "cannot query config package " + pkgName, e);
+            Log.w(TAG, "cannot verify config package " + pkgName, e);
             return false;
         }
     }"""
@@ -225,6 +226,9 @@ if true; then
         echo "target_cpu = \"$cpu\""
         echo 'default_min_sdk_version = 29'   # global arg; the per-target value is set in patches 0022/0024/0025
         echo "system_webview_package_name = \"$WEBVIEW_PACKAGE_NAME\""
+        if [ -n "${CONFIG_APK_CERTDIGEST:-}" ]; then
+            echo "config_apk_certdigest = \"$CONFIG_APK_CERTDIGEST\""
+        fi
         # Keep Vanadium's is_official_build = true: //build/config/android/config.gni sets
         # debuggable_apks = !is_official_build, so turning it off shipped a debuggable
         # WebView. Official-ness does not force ThinLTO or CFI - those stay off below.
