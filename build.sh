@@ -162,6 +162,43 @@ if [ "$ALREADY_PREPARED" != y ]; then
     : > src/.vanadium-patched
 fi
 
+# ------------------------------------------------------------------ backport fixups
+# Android 10/11 NPE: PackageManagerService.hasSigningCertificate() dereferences a null
+# AndroidPackage when the queried package is not installed, and the NPE crosses the binder
+# into the app. Vanadium's config parser calls it for "app.vanadium.config", which we do
+# not ship, so WebView provider init throws - and the app's retry then dies with
+# "Already registered a list of actions in this process". Later Android releases return
+# false instead, which is why this only shows up on the older platforms we target.
+if [ "$ALREADY_PREPARED" != y ]; then
+    log "applying backport fixups"
+    python3 - <<'FIXUP'
+import pathlib, sys
+f = pathlib.Path("src/vanadium/android_config/parser/java/src/app/vanadium/config/VanadiumConfParser.java")
+old = """    private static boolean verifyPackage(Context ctx, String pkgName, byte[] sha256CertDigestBytes) {
+        return ctx.getPackageManager().hasSigningCertificate(
+                pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
+    }"""
+new = """    private static boolean verifyPackage(Context ctx, String pkgName, byte[] sha256CertDigestBytes) {
+        // Android 10/11 throw NullPointerException inside hasSigningCertificate() when the
+        // package is absent; later releases return false. Treat any failure as "unverified".
+        try {
+            return ctx.getPackageManager().hasSigningCertificate(
+                    pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "cannot verify config package " + pkgName, e);
+            return false;
+        }
+    }"""
+if not f.exists():
+    sys.exit("FATAL: VanadiumConfParser.java not found - patch series changed?")
+src = f.read_text()
+if old not in src:
+    sys.exit("FATAL: verifyPackage() no longer matches - upstream patch changed, review the fixup")
+f.write_text(src.replace(old, new, 1))
+print("  patched VanadiumConfParser.verifyPackage for API 29/30")
+FIXUP
+fi
+
 # ------------------------------------------------------------------ subprojects
 # Handled by Vanadium's own gclient hook (tools/common/apply_subprojects_patches.py,
 # wired in .gclient), which patches src/v8 and
