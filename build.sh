@@ -164,7 +164,9 @@ fi
 # embeds. Running it ourselves would double-apply and use the wrong target directories.
 
 # ------------------------------------------------------------------ configure
-if [ ! -f "$out/build.ninja" ]; then
+# Always regenerate: a resumed tree carries the args.gn it was built with, and skipping
+# gn gen silently kept stale args (e.g. the debuggable-APK override) alive.
+if true; then
     log "gn gen ($ARCH, minSdk 29)"
     mkdir -p "$out"
     cp "$here"/vanadium/args.gn "$out/args.gn"
