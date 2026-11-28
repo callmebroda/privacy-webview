@@ -175,11 +175,13 @@ if [ ! -f "$out/build.ninja" ]; then
         echo "target_cpu = \"$cpu\""
         echo 'default_min_sdk_version = 29'   # global arg; the per-target value is set in patches 0022/0024/0025
         echo 'system_webview_package_name = "app.vanadium.webview"'
-        echo 'is_official_build = false'
+        # Keep Vanadium's is_official_build = true: //build/config/android/config.gni sets
+        # debuggable_apks = !is_official_build, so turning it off shipped a debuggable
+        # WebView. Official-ness does not force ThinLTO or CFI - those stay off below.
         echo 'symbol_level = 0'
         echo 'blink_symbol_level = 0'
         echo 'v8_symbol_level = 0'
-        echo 'use_thin_lto = false'
+        echo 'use_thin_lto = false'   # explicit: official builds default to ThinLTO
         # Vanadium's args.gn sets is_cfi = true, and //build/config/compiler/compiler.gni
         # asserts "CFI requires ThinLTO". We build without ThinLTO to fit a 4-core/16 GB
         # runner, so CFI has to go too. This costs a security hardening (not privacy) -
