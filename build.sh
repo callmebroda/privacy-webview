@@ -32,7 +32,7 @@ VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.92}
 # embedding app. Renaming the package in the APK afterwards leaves those suffixes
 # pointing at the old name and the runtime cannot find its own assets. Set this to
 # the package you actually want; the manifest and the asset suffixes then agree.
-WEBVIEW_PACKAGE_NAME=${WEBVIEW_PACKAGE_NAME:-app.vanadium.webview}
+WEBVIEW_PACKAGE_NAME=${WEBVIEW_PACKAGE_NAME:-org.broda.webview}
 # SHA-256 of the certificate that signs the config APK (and the WebView). Baked into
 # ConfigInfo so only a config package signed by this key is trusted. Set to "" to skip
 # verification entirely.
