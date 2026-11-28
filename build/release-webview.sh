@@ -60,9 +60,20 @@ else
     cp "$WV_IN" "$OUT_APK"
 fi
 
+# Ship Vanadium's config package too when the build produced one. Its signature is not
+# checked by the WebView (see the backport fixup), so it can be signed with any key.
+CFG_IN=$(find "$OUT/apks" -maxdepth 1 -name "VanadiumConfig*.apk" | head -1)
+CFG_NAME=""
+if [ -n "$CFG_IN" ]; then
+    CFG_NAME="$(basename "$CFG_IN" .apk)_${ARCH}.apk"
+    cp "$CFG_IN" "$REL/$CFG_NAME"
+    echo "  config apk: $CFG_NAME"
+fi
+
 ( cd "$REL"
-  if [ -f sha256sums.txt ]; then grep -vF "  $OUT_NAME" sha256sums.txt > sha256sums.new || : ; fi
+  if [ -f sha256sums.txt ]; then grep -vF -e "  $OUT_NAME" -e "  ${CFG_NAME:-__none__}" sha256sums.txt > sha256sums.new || : ; fi
   sha256sum "$OUT_NAME" >> sha256sums.new
+  [ -z "$CFG_NAME" ] || sha256sum "$CFG_NAME" >> sha256sums.new
   sort -k2 sha256sums.new -o sha256sums.txt
   rm -f sha256sums.new )
 

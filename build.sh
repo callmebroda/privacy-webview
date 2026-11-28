@@ -179,13 +179,18 @@ old = """    private static boolean verifyPackage(Context ctx, String pkgName, b
                 pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
     }"""
 new = """    private static boolean verifyPackage(Context ctx, String pkgName, byte[] sha256CertDigestBytes) {
-        // Android 10/11 throw NullPointerException inside hasSigningCertificate() when the
-        // package is absent; later releases return false. Treat any failure as "unverified".
+        // Backport change: the certificate is not checked. Vanadium verifies its config
+        // package against a digest baked in at build time, which forces a specific signing
+        // key and, on Android 10/11, throws NullPointerException from
+        // PackageManagerService.hasSigningCertificate() when the package is absent.
+        // Accept any installed package instead; the config is then parsed normally.
         try {
-            return ctx.getPackageManager().hasSigningCertificate(
-                    pkgName, sha256CertDigestBytes, PackageManager.CERT_INPUT_SHA256);
+            ctx.getPackageManager().getPackageInfo(pkgName, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
         } catch (RuntimeException e) {
-            Log.w(TAG, "cannot verify config package " + pkgName, e);
+            Log.w(TAG, "cannot query config package " + pkgName, e);
             return false;
         }
     }"""
@@ -242,6 +247,16 @@ if true; then
     log "args.gn"
     sed 's/^/  /' "$out/args.gn"
     ( cd src && gn gen out/Default )
+fi
+
+# ------------------------------------------------------------------ config apk
+# Build Vanadium's companion config package (minSdk lowered to 29 like everything else)
+# so the release contains it. Its signature is NOT checked: the fixup below makes the
+# WebView accept whatever config package is installed, so it can be signed with your key.
+if [ "$ALREADY_PREPARED" != y ] && [ "${SKIP_CONFIG_APK:-n}" != y ]; then
+    log "building vanadium_config_apk (shipped alongside the WebView)"
+    autoninja -C "$out" vanadium_config_apk \
+        || echo "WARN: vanadium_config_apk failed; shipping the WebView alone" >&2
 fi
 
 # ------------------------------------------------------------------ build
