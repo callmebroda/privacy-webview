@@ -246,8 +246,9 @@ fi
 
 # ------------------------------------------------------------------ config apk
 # Build Vanadium's companion config package (minSdk lowered to 29 like everything else)
-# so the release contains it. Its signature is NOT checked: the fixup below makes the
-# WebView accept whatever config package is installed, so it can be signed with your key.
+# so the release contains it. It must be signed with the key whose SHA-256 is baked as
+# config_apk_certdigest, otherwise the WebView treats it as unverified and ignores it.
+# Runs only on a fresh tree; the result travels inside the packed build tree.
 if [ "$ALREADY_PREPARED" != y ] && [ "${SKIP_CONFIG_APK:-n}" != y ]; then
     log "building vanadium_config_apk (shipped alongside the WebView)"
     autoninja -C "$out" vanadium_config_apk \
