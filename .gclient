@@ -6,7 +6,7 @@ solutions = [
     'custom_deps': {
     },
     'custom_vars': {
-      'checkout_pgo_profiles': False,
+      'checkout_pgo_profiles': True,
     },
   },
 ]
