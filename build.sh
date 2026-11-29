@@ -221,32 +221,23 @@ if true; then
     cp "$here"/vanadium/args.gn "$out/args.gn"
     {
         echo ''
-        echo '# --- backport overrides ---'
+        echo '# --- backport overrides (keep this list minimal) ---'
         echo 'target_os = "android"'
         echo "target_cpu = \"$cpu\""
-        echo 'default_min_sdk_version = 29'   # global arg; the per-target value is set in patches 0022/0024/0025
+        # The package name and the trusted config signer are user choices, not tuning.
         echo "system_webview_package_name = \"$WEBVIEW_PACKAGE_NAME\""
         if [ -n "${CONFIG_APK_CERTDIGEST:-}" ]; then
             echo "config_apk_certdigest = \"$CONFIG_APK_CERTDIGEST\""
         fi
-        # Keep Vanadium's is_official_build = true: //build/config/android/config.gni sets
-        # debuggable_apks = !is_official_build, so turning it off shipped a debuggable
-        # WebView. Official-ness does not force ThinLTO or CFI - those stay off below.
-        echo 'symbol_level = 0'
-        echo 'blink_symbol_level = 0'
-        echo 'v8_symbol_level = 0'
-        echo 'use_thin_lto = false'   # explicit: official builds default to ThinLTO
-        # Vanadium's args.gn sets is_cfi = true, and //build/config/compiler/compiler.gni
-        # asserts "CFI requires ThinLTO". We build without ThinLTO to fit a 4-core/16 GB
-        # runner, so CFI has to go too. This costs a security hardening (not privacy) -
-        # to get it back, drop both use_thin_lto and is_cfi overrides and build on a
-        # machine with 32 GB+ RAM.
-        echo 'is_cfi = false'
-        echo 'use_cfi_cast = false'   # only meaningful with is_cfi; keep the pair consistent
-        echo 'use_siso = false'       # siso needs its CIPD binary; plain ninja for the chained parts
-        echo 'dcheck_always_on = false'
-        echo 'treat_warnings_as_errors = false'
-        echo 'android_static_analysis = "off"'
+        # Everything else is Vanadium's own args.gn, unmodified: is_official_build,
+        # symbol_level, is_component_build, use_login_database_as_backend,
+        # disable_fieldtrial_testing_config, android_static_analysis, v8 drumbrake ...
+        #
+        # The four below are the only deviations, all forced by a 4-core / 16 GB runner:
+        echo 'use_thin_lto = false'          # ThinLTO linking needs far more RAM
+        echo 'is_cfi = false'                # compiler.gni asserts "CFI requires ThinLTO"
+        echo 'use_cfi_cast = false'          # only meaningful together with is_cfi
+        echo 'use_siso = false'              # siso needs its own CIPD binary; use ninja
     } >> "$out/args.gn"
     log "args.gn"
     sed 's/^/  /' "$out/args.gn"
