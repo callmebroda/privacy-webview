@@ -52,6 +52,28 @@ Two changes are required for Android 10/11, neither of which exists upstream:
 2. **Config signer binding.** `config_apk_certdigest` is set to the certificate that signs
    the config APK, so only that key's config package is trusted.
 
+## Signing — do this before installing
+
+**The APKs attached to releases are signed with Chromium's public test key, not with a
+private key.** That is fine for CI but not for real use: anyone can produce an APK with
+that same key, so treat the downloaded file as untrusted input. Re-sign it with a key you
+control before it goes near a device:
+
+```
+apksigner sign --ks your.jks --ks-key-alias youralias \
+    --in VanadiumWebView64_arm64.apk --out VanadiumWebView64-signed.apk
+apksigner sign --ks your.jks --ks-key-alias youralias \
+    --in VanadiumConfig_arm64.apk    --out VanadiumConfig-signed.apk
+apksigner verify --print-certs VanadiumWebView64-signed.apk
+```
+
+If you use the optional config package, sign **both** with the same key and set
+`CONFIG_APK_CERTDIGEST` to that certificate's SHA-256 before building — otherwise the
+WebView treats the config package as unverified and ignores it.
+
+Verify the download against `sha256sums.txt` first, and uninstall any previous build
+signed with a different key.
+
 ## Build
 
 ```
