@@ -88,11 +88,18 @@ jobs:
           fi
           printf 'releasing %s with:\n' "$NAME"
           printf '  %s\n' "${files[@]}"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **Unofficial, unsupported personal build.** Not affiliated with GrapheneOS, and
+          minSdk 29 is not a configuration GrapheneOS supports.
+
+          The APKs are signed with Chromium's public test key unless a keystore secret is
+          configured - **re-sign with your own key before installing**. Selecting a
+          non-system WebView provider needs root and a `config_webview_packages.xml`
+          overlay. `VanadiumConfig_*.apk` is optional; the WebView runs without it.
+
+          See the README for the full disclaimers and known limitations.
+          NOTES
           gh release create "$NAME" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$NAME" \
-              --notes "**Unofficial, unsupported personal build.** Not affiliated with GrapheneOS, and minSdk 29 is not a configuration GrapheneOS supports.
-
-The APKs are signed with Chromium's public test key unless a keystore secret is configured — **re-sign with your own key before installing**. Selecting a non-system WebView provider needs root and a \`config_webview_packages.xml\` overlay. \`VanadiumConfig_*.apk\` is optional; the WebView runs without it.
-
-See the README for the full disclaimers and known limitations."
+              --notes-file "$RUNNER_TEMP/notes.md"
