@@ -159,6 +159,9 @@ pathlib.Path(".gclient").write_text(src)
 GC
     CHROMIUM_TAG="${VANADIUM_TAG%.0}"
     VANADIUM_VERSION="${VANADIUM_TAG%.0}"
+    # keep the release naming in step with what we are actually building
+    sed -i "s/^chromium_version=.*/chromium_version=${CHROMIUM_TAG}/" .build_config 2>/dev/null || true
+    sed -i "s/^ungoogled_chromium_version=.*/ungoogled_chromium_version=${CHROMIUM_TAG}/" .build_config 2>/dev/null || true
     echo "  chromium tag: $CHROMIUM_TAG"
 fi
 
@@ -247,10 +250,40 @@ new = """    private static boolean verifyPackage(Context ctx, String pkgName, b
 if not f.exists():
     sys.exit("FATAL: VanadiumConfParser.java not found - patch series changed?")
 src = f.read_text()
-if old not in src:
-    sys.exit("FATAL: verifyPackage() no longer matches - upstream patch changed, review the fixup")
-f.write_text(src.replace(old, new, 1))
-print("  patched VanadiumConfParser.verifyPackage for API 29/30")
+
+if old in src:
+    src = src.replace(old, new, 1)
+    print("  patched VanadiumConfParser.verifyPackage for API 29/30")
+else:
+    # Upstream reshaped the method. Fall back to wrapping every hasSigningCertificate
+    # call in the file, which keeps the NPE from escaping regardless of the shape.
+    marker = "ctx.getPackageManager().hasSigningCertificate("
+    if marker not in src:
+        sys.exit("FATAL: no hasSigningCertificate() call found - review the fixup by hand")
+    # add a helper next to the class and route the call through it
+    helper = """
+    private static boolean safeHasSigningCertificate(
+            Context ctx, String pkgName, byte[] digest, int flags) {
+        // Backport: Android 10/11 throw NullPointerException from PackageManagerService
+        // when the queried package is absent. Any failure means "unverified".
+        try {
+            return ctx.getPackageManager().hasSigningCertificate(pkgName, digest, flags);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "cannot verify config package " + pkgName, e);
+            return false;
+        }
+    }
+"""
+    import re
+    src = re.sub(r"ctx\.getPackageManager\(\)\.hasSigningCertificate\(\s*([^;]+?)\);",
+                 r"safeHasSigningCertificate(ctx, \1);", src, flags=re.S)
+    if "safeHasSigningCertificate(" not in src:
+        sys.exit("FATAL: could not wrap hasSigningCertificate() - review the fixup by hand")
+    # insert the helper before the final closing brace of the class
+    idx = src.rstrip().rfind("}")
+    src = src[:idx] + helper + src[idx:]
+    print("  patched hasSigningCertificate() call sites (fallback path)")
+f.write_text(src)
 FIXUP
 fi
 
