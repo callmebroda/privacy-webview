@@ -93,7 +93,14 @@ in numeric order with `git am`, writes `vanadium/args.gn` plus the minSdk-29 ove
 
 ## Bumping to a newer Vanadium
 
-**One click (recommended).** Run *release build* → Run workflow with `vanadium_tag` set to
+**Fully automatic.** `watch-vanadium.yml` polls GrapheneOS/Vanadium every 6 hours. When a
+release newer than the last one we published appears, it dispatches the build with
+`vanadium_tag` set to that release, and the build publishes the release itself. It skips
+when a release for that version already exists or when a build is already in flight, so it
+cannot pile up jobs. Note GitHub pauses scheduled workflows in repositories with no other
+activity for 60 days.
+
+**One click.** Run *release build* → Run workflow with `vanadium_tag` set to
 the new Vanadium release (e.g. `159.0.8154.33.0`). The build clones GrapheneOS/Vanadium at
 that tag, copies its patch set, subproject patches, `args.gn` and tools, regenerates
 `.gclient` with the hook paths rebased under `vanadium/`, lowers minSdk, and builds. Nothing

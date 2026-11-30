@@ -1,0 +1,60 @@
+name: watch vanadium
+
+# Polls GrapheneOS/Vanadium for a new release and dispatches the build with that tag.
+# Skips when a build for that version already exists or when one is already running, so
+# it cannot pile up 10-hour jobs.
+
+on:
+  schedule:
+    # every 6 hours, offset from the top of the hour
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: watch-vanadium
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Look for a new Vanadium release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          latest=$(gh api repos/GrapheneOS/Vanadium/releases/latest --jq .tag_name)
+          version="${latest%.0}"          # 158.0.8127.92.0 -> 158.0.8127.92
+          echo "latest Vanadium release: ${latest} (chromium ${version})"
+
+          # Already built? Our releases are tagged v<chromium version>-<revision>.
+          if gh release list --limit 100 --json tagName --jq '.[].tagName' \
+               | grep -q "^v${version}"; then
+              echo "already released for ${version} - nothing to do"
+              exit 0
+          fi
+
+          # A build already running or queued?
+          running=$(gh run list --workflow=build-hosted.yml --limit 20 \
+                      --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "${running}" != "0" ]; then
+              echo "a build is already ${running} in flight - skipping this round"
+              exit 0
+          fi
+
+          echo "dispatching build for Vanadium ${latest}"
+          gh workflow run build-hosted.yml \
+              -f architecture=arm64 \
+              -f chromium_source=github \
+              -f vanadium_tag="${latest}" \
+              -f release_name="v${version}-1" \
+              -f source_run_id= \
+              -f threads=0
