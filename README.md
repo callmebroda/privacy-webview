@@ -92,7 +92,8 @@ CI runs on tag push (`[0-9]+.[0-9]+.[0-9]+.[0-9]+-[0-9]+`) or manually via
 
 Two APKs are produced:
 
-- `VanadiumWebView64_arm64.apk` — the WebView provider
+- `VanadiumWebView64_arm64.apk` — the WebView provider (published as `.apk.zst`; run
+  `zstd -d` first, then `sha256sum -c sha256sums.txt`)
 - `VanadiumConfig_arm64.apk` — Vanadium's config package (filter lists, feature flags);
   **optional**, the WebView runs without it using compiled-in defaults
 
