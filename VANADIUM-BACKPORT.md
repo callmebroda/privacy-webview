@@ -1,7 +1,7 @@
 # Vanadium WebView backport to Android 10+ (API 29)
 
-Branch: `vanadium-backport`. `master` and `experimental-webview-158` are untouched — if
-this fails, the ungoogled-chromium work is still there.
+This is the repository's only recipe; the earlier ungoogled-chromium branches have been
+retired.
 
 ## What this is
 
