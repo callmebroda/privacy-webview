@@ -75,19 +75,24 @@ jobs:
           NAME: ${{ github.event_name == 'push' && github.ref_name || inputs.release_name }}
         run: |
           files=()
-          while IFS= read -r f; do files+=("$f"); done < <(find rel \( -name 'ChromePublic_*.apk' -o -name 'ChromePublic_arm64.aab' -o -name 'SystemWebView*.apk' -o -name 'VanadiumWebView*.apk' \))
+          while IFS= read -r f; do files+=("$f"); done < <(find rel \( -name 'VanadiumWebView*.apk' -o -name 'VanadiumConfig*.apk' -o -name 'sha256sums.txt' \))
           [ "${#files[@]}" -gt 0 ] || { echo "FATAL: no release files found"; exit 1; }
+          signed=yes
           for f in "${files[@]}"; do
               case "$f" in
-                  *.apk) if [ ! -f "${f}.idsig" ]; then
-                             echo "::warning::$f is not release-signed (no KEYSTORE_B64 secret) - skipping the GitHub release. The APK is still in the run artifacts."
-                             exit 0
-                         fi ;;
+                  *.apk) [ -f "${f}.idsig" ] || signed=no ;;
               esac
           done
+          if [ "$signed" = no ]; then
+              echo "::warning::publishing test-key-signed APKs (no KEYSTORE_B64 secret configured)"
+          fi
           printf 'releasing %s with:\n' "$NAME"
           printf '  %s\n' "${files[@]}"
           gh release create "$NAME" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$NAME" \
-              --notes "Please see [CHANGELOG](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/master/CHANGELOG.md) for latest updates."
+              --notes "**Unofficial, unsupported personal build.** Not affiliated with GrapheneOS, and minSdk 29 is not a configuration GrapheneOS supports.
+
+The APKs are signed with Chromium's public test key unless a keystore secret is configured — **re-sign with your own key before installing**. Selecting a non-system WebView provider needs root and a \`config_webview_packages.xml\` overlay. \`VanadiumConfig_*.apk\` is optional; the WebView runs without it.
+
+See the README for the full disclaimers and known limitations."
