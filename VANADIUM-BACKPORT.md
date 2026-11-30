@@ -102,8 +102,10 @@ VANADIUM_VERSION=<new-tag> ./build-vanadium.sh
 
 That is the entire maintenance burden — no hand-porting.
 
-## Fallback
+## History
 
-`master` / `experimental-webview-158` still hold the ungoogled-chromium recipe that produced
-a working `SystemWebView_arm64.apk` (package `org.ungoogled.chromium.webview`, minSdk 29).
-If this branch cannot be made to build, nothing is lost.
+This repository previously carried a second recipe on `master` / `experimental-webview-158`:
+official Chromium + ungoogled-chromium's patch set + Vanadium hardening + Bromite/Cromite
+patches, hand-ported. It built a working `minSdk 29` WebView but required rebasing ~70-90
+patches on every Chromium release. It has been retired in favour of this recipe, which
+needs no patch maintenance. A git bundle of those branches is kept outside the repository.

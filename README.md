@@ -1,57 +1,94 @@
-# Vanadium WebView — Android 10+ backport (personal, unsupported)
+# Vanadium WebView — backport for Android 10+ (API 29)
 
 > [!CAUTION]
-> **Personal experiment. Not an official build. No support.**
+> **Unofficial, unsupported, personal build. Read this first.**
 >
-> - This is **not** an official GrapheneOS or Vanadium build, and it is not affiliated
->   with, endorsed by, or supported by the GrapheneOS project.
-> - It rebuilds GrapheneOS's **Vanadium 158.0.8127.92** patch set on stock Chromium with
->   `min_sdk_version` lowered from 34 to **29**, so it installs on Android 10+. GrapheneOS
->   does not support that configuration — expect rough edges, and do not report them
+> - **Not affiliated with GrapheneOS.** This is not an official Vanadium release and is
+>   not endorsed or supported by the GrapheneOS project. Do not report problems here
 >   upstream.
-> - **ThinLTO, CFI and siso are disabled** so the build fits a 4-core / 16 GB CI runner.
->   That is a deliberate loss of security hardening versus real Vanadium.
-> - **No support, no warranty, no issue triage.** Issues are disabled on purpose. If you
->   want a maintained, supported build, use GrapheneOS or upstream Vanadium.
-> - The build scripts here were written with AI assistance and validated only by CI runs.
->   They have not been audited by a human. Treat the output accordingly.
+> - **Backport, not a supported configuration.** It rebuilds Vanadium's own sources with
+>   `min_sdk_version` lowered from 34 to **29**. GrapheneOS does not support that; bugs
+>   found here are ours, not theirs.
+> - **Weakened hardening.** ThinLTO, CFI and siso are disabled so the build fits a
+>   4-core / 16 GB CI runner. CFI is a real security mitigation — its absence is a
+>   deliberate trade-off, not an oversight.
+> - **No support, no warranty, no issue triage.** Issues are disabled on purpose.
+> - **Written with AI assistance.** The build scripts, the backport fixups and this
+>   documentation were produced with an AI assistant and validated only by CI runs and
+>   on-device testing. They have not been reviewed by a human security engineer. Treat
+>   the output accordingly.
+> - **Sign it yourself.** Release artifacts are not signed with a key you control. Sign
+>   before installing, and never redistribute a debug-signed APK.
 
 ## What this is
 
-A personal, reproducible way to stay current with Vanadium's WebView hardening on a device
-that is **not** running GrapheneOS. Instead of maintaining a hand-ported patch set, it takes
-Vanadium's own sources and rebuilds them at a lower minimum SDK:
+A reproducible way to run **Vanadium's WebView** — GrapheneOS's privacy and
+security-hardened Chromium — on devices that are *not* running GrapheneOS, down to
+Android 10.
+
+Rather than hand-porting a patch set every Chromium release, this repository takes
+Vanadium's own sources and rebuilds them with a lower minimum SDK. Staying current means
+copying their patches and rebuilding; there is no patch maintenance.
 
 | Piece | Source |
 |---|---|
 | Chromium | `chromium.googlesource.com/chromium/src.git` @ `158.0.8127.92` |
-| Main patches | GrapheneOS/Vanadium `patches/` (304) |
+| Main patches | `GrapheneOS/Vanadium` `patches/` — 304 applied, none skipped |
 | Subproject patches | `subprojects_patches/` — v8 (4) + search engines (3), applied by Vanadium's own gclient hook |
-| Build args | Vanadium's `args.gn` + minSdk 29 + ThinLTO/CFI/siso off |
-| Target | `vanadium_webview_apk` → `VanadiumWebView64.apk` |
+| Hooks | Vanadium's `.gclient` — 21 filter-list downloads + subproject patcher |
+| Build args | Vanadium's `args.gn`, unchanged except: `use_thin_lto`, `is_cfi`, `use_cfi_cast`, `use_siso` = false |
+| minSdk | 34 → **29** (three lines in their patches) |
+| Targets | `vanadium_webview_apk` + `vanadium_config_apk` |
 
-Bumping to a new Vanadium release is: copy `patches/`, re-apply one `sed`, rebuild. No
-patch porting.
+## Backport fixups
+
+Two changes are required for Android 10/11, neither of which exists upstream:
+
+1. **Config-package signature check.** `VanadiumConfParser.verifyPackage()` calls
+   `PackageManager.hasSigningCertificate()`, which on Android 10/11 throws
+   `NullPointerException` inside `PackageManagerService` when the queried package is
+   absent — and that NPE crosses the binder, killing WebView provider init. The call is
+   wrapped so a missing or unreadable package means "unverified", not "crash".
+2. **Config signer binding.** `config_apk_certdigest` is set to the certificate that signs
+   the config APK, so only that key's config package is trusted.
 
 ## Build
 
 ```
-./build-vanadium.sh            # or ./build.sh --arch arm64 --target webview_target
+./build.sh --arch arm64 --target webview_target        # full build
+./build.sh --prepare-only --arch arm64                 # fetch, patch, configure only
+WEBVIEW_PACKAGE_NAME=org.example.webview ./build.sh    # custom package name
 ```
 
-See [VANADIUM-BACKPORT.md](VANADIUM-BACKPORT.md) for the full recipe, the expected
-breakages, the bump procedure, and what is deliberately not built (the config APK / RRO).
+See [VANADIUM-BACKPORT.md](VANADIUM-BACKPORT.md) for the full recipe, what is deliberately
+not built, and the procedure for bumping to a new Vanadium release.
 
-## Installing
+CI runs on tag push (`[0-9]+.[0-9]+.[0-9]+.[0-9]+-[0-9]+`) or manually via
+`workflow_dispatch`, chained across parts because a WebView build does not fit in one job.
 
-The APK is **unsigned for release** — sign it with your own key before installing. It is a
-standalone WebView (`app.vanadium.webview`, no Trichrome). You need root plus a WebView
-provider overlay to select it, and you must uninstall any previous install signed with a
-different key first.
+## Install
 
-## If this does not work
+Two APKs are produced:
 
-The other branch of this repo, `master` / `experimental-webview-158`, holds a different
-recipe: official Chromium + ungoogled-chromium's patch set + Vanadium hardening + Bromite/
-Cromite patches, hand-ported. It is more aggressive about removing Google integrations and
-it already produced a working `minSdk 29` WebView — at the cost of manual maintenance.
+- `VanadiumWebView64_arm64.apk` — the WebView provider
+- `VanadiumConfig_arm64.apk` — Vanadium's config package (filter lists, feature flags);
+  **optional**, the WebView runs without it using compiled-in defaults
+
+Sign both with your own key before installing (the config package must carry the
+certificate whose digest is baked in, otherwise it is ignored). Selecting a non-system
+WebView provider requires root and a `config_webview_packages.xml` overlay. Uninstall any
+previous build signed with a different key first.
+
+## Status
+
+Verified working on Android 11 (API 30), arm64: provider loads, pages render, no crash.
+Safe Browsing is disabled and the UA is reduced, both observable from a page.
+
+Known limitations, by design:
+
+- Browser-only Vanadium features do not exist here — DNT, Global Privacy Control, the
+  WebRTC IP-handling toggle and adblock UI live in `chrome/`, which a WebView build does
+  not compile.
+- CFI and ThinLTO are off (see above).
+- Content blocking requires the optional config package; a hosts-based blocker such as
+  AdAway covers the same ground without it.
