@@ -93,7 +93,14 @@ in numeric order with `git am`, writes `vanadium/args.gn` plus the minSdk-29 ove
 
 ## Bumping to a newer Vanadium
 
-**Fully automatic.** `watch-vanadium.yml` polls GrapheneOS/Vanadium every 6 hours. When a
+**Fully automatic.** `watch-vanadium.yml` polls GrapheneOS/Vanadium every 6 hours. Before
+dispatching it runs `tools/preflight.py` against the new tag — a shallow clone and a few
+grep-level checks, seconds rather than hours — which verifies that the release still
+carries everything the backport depends on: the `min_sdk_version` line, both build
+targets, the `hasSigningCertificate()` call site, the three `args.gn` keys, the three
+`.gclient` hooks and both subproject patch directories. If anything is missing it opens an
+issue titled *"Vanadium &lt;tag&gt; needs a backport review"* with the report and does **not**
+build. When a
 release newer than the last one we published appears, it dispatches the build with
 `vanadium_tag` set to that release, and the build publishes the release itself. It skips
 when a release for that version already exists or when a build is already in flight, so it

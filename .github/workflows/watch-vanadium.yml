@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   actions: write
+  issues: write
 
 concurrency:
   group: watch-vanadium
@@ -49,6 +50,27 @@ jobs:
               echo "a build is already ${running} in flight - skipping this round"
               exit 0
           fi
+
+          # Cheap shape check first: does this release still carry everything the
+          # backport depends on? Seconds instead of a ten-hour build.
+          if ! python3 tools/preflight.py "${latest}" > /tmp/preflight.txt 2>&1; then
+              echo "preflight failed for ${latest}"
+              cat /tmp/preflight.txt
+              title="Vanadium ${latest} needs a backport review"
+              if ! gh issue list --state open --search "${title} in:title" --json title \
+                     --jq '.[].title' | grep -qF "${title}"; then
+                  {
+                      echo '`tools/preflight.py` reports that this release changed something the backport relies on, so no build was dispatched.'
+                      echo
+                      echo '```'
+                      cat /tmp/preflight.txt
+                      echo '```'
+                  } > /tmp/issue.md
+                  gh issue create --title "${title}" --body-file /tmp/issue.md
+              fi
+              exit 0
+          fi
+          cat /tmp/preflight.txt
 
           echo "dispatching build for Vanadium ${latest}"
           gh workflow run build-hosted.yml \
