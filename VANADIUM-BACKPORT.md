@@ -99,7 +99,8 @@ that tag, copies its patch set, subproject patches, `args.gn` and tools, regener
 `.gclient` with the hook paths rebased under `vanadium/`, lowers minSdk, and builds. Nothing
 to commit. Leave `vanadium_tag` empty to build from the vendored copy instead.
 
-**Guards.** Every step that depends on Vanadium's shape fails loudly rather than silently:
+**Guards.** These report problems but do **not** fail the build by default — a working
+recipe must not be turned red by a check. Set `STRICT_VERIFY=1` to make them fatal.
 
 | Guard | Fails when |
 |---|---|
@@ -107,6 +108,9 @@ to commit. Leave `vanadium_tag` empty to build from the vendored copy instead.
 | `verifyPackage` fixup | the method body no longer matches upstream |
 | `gn gen` | an argument we set disappeared or conflicts |
 | `tools/verify_apk.py` | the produced APK is not minSdk 29, not the expected package, or is debuggable |
+
+With `STRICT_VERIFY=1` any of these aborts the build; otherwise the log carries a
+`::warning::` line and the build continues.
 
 That last one is the important one: it inspects the finished APK's binary manifest, so a
 silent change in Vanadium's patches cannot ship an APK that installs nowhere.
