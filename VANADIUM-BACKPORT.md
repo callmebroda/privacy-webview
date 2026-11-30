@@ -93,6 +93,28 @@ in numeric order with `git am`, writes `vanadium/args.gn` plus the minSdk-29 ove
 
 ## Bumping to a newer Vanadium
 
+**One click (recommended).** Run *release build* → Run workflow with `vanadium_tag` set to
+the new Vanadium release (e.g. `159.0.8154.33.0`). The build clones GrapheneOS/Vanadium at
+that tag, copies its patch set, subproject patches, `args.gn` and tools, regenerates
+`.gclient` with the hook paths rebased under `vanadium/`, lowers minSdk, and builds. Nothing
+to commit. Leave `vanadium_tag` empty to build from the vendored copy instead.
+
+**Guards.** Every step that depends on Vanadium's shape fails loudly rather than silently:
+
+| Guard | Fails when |
+|---|---|
+| minSdk sed | no patch carries `min_sdk_version` at all, or 34 survives the rewrite |
+| `verifyPackage` fixup | the method body no longer matches upstream |
+| `gn gen` | an argument we set disappeared or conflicts |
+| `tools/verify_apk.py` | the produced APK is not minSdk 29, not the expected package, or is debuggable |
+
+That last one is the important one: it inspects the finished APK's binary manifest, so a
+silent change in Vanadium's patches cannot ship an APK that installs nowhere.
+
+## Bumping manually (vendored copy)
+
+
+
 ```
 git -C vanadium-src fetch --depth 1 origin <new-tag>
 rm -rf vanadium/patches && cp -a vanadium-src/patches vanadium/

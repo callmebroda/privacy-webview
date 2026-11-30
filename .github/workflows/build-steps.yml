@@ -3,6 +3,11 @@ name: build-steps.yml
 on:
   workflow_call:
     inputs:
+      vanadium_tag:
+        description: 'Vanadium release tag (blank = vendored patches)'
+        required: false
+        type: string
+        default: ''
       architecture:
         required: true
         type: string
@@ -37,6 +42,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
           CHROMIUM_SOURCE: ${{ inputs.chromium_source == 'github' && 'https://github.com/chromium/chromium.git' || 'https://chromium.googlesource.com/chromium/src.git' }}
           NINJA_JOBS: ${{ inputs.threads }}
+          VANADIUM_TAG: ${{ inputs.vanadium_tag }}
         run: >
           .github/scripts/hosted-build.sh --install-deps --prepare-only
           --arch "${{ inputs.architecture }}"

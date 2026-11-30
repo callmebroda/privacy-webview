@@ -131,6 +131,53 @@ if [ "$INSTALL_DEPS" = y ]; then
     ( cd src && ./build/install-build-deps.sh --no-prompt --android --unsupported ) || true
 fi
 
+# ------------------------------------------------------------------ vanadium source
+# Only on a fresh tree: a resumed part job already carries the fetched, patched tree.
+if [ "$ALREADY_PREPARED" != y ]; then
+# VANADIUM_TAG turns this into a one-click bump: fetch that Vanadium release instead of
+# using the vendored copy. Empty (the default) keeps the build fully reproducible from
+# the repository alone.
+if [ -n "${VANADIUM_TAG:-}" ]; then
+    log "fetching Vanadium $VANADIUM_TAG"
+    rm -rf .vanadium-src
+    git clone -q --depth 1 --branch "$VANADIUM_TAG" \
+        https://github.com/GrapheneOS/Vanadium .vanadium-src || {
+        echo "FATAL: cannot fetch Vanadium tag $VANADIUM_TAG" >&2; exit 1; }
+    rm -rf vanadium/patches vanadium/subprojects_patches
+    cp -a .vanadium-src/patches vanadium/patches
+    cp -a .vanadium-src/subprojects_patches vanadium/subprojects_patches
+    mkdir -p vanadium/tools && cp -a .vanadium-src/tools/. vanadium/tools/
+    cp .vanadium-src/args.gn vanadium/args.gn
+    # their .gclient hooks reference paths at their repo root; ours live under vanadium/
+    python3 - <<'GC'
+import pathlib
+src = pathlib.Path(".vanadium-src/.gclient").read_text()
+src = src.replace("'tools/filter_lists/filter_list_download.py'", "'vanadium/tools/filter_lists/filter_list_download.py'")
+src = src.replace("'tools/common/apply_subprojects_patches.py'", "'vanadium/tools/common/apply_subprojects_patches.py'")
+src = src.replace("'subprojects_patches'", "'vanadium/subprojects_patches'")
+pathlib.Path(".gclient").write_text(src)
+GC
+    CHROMIUM_TAG="${VANADIUM_TAG%.0}"
+    VANADIUM_VERSION="${VANADIUM_TAG%.0}"
+    echo "  chromium tag: $CHROMIUM_TAG"
+fi
+
+# The backport's only edit to Vanadium's patches: lower minSdk. Done here rather than
+# baked into the vendored copy so it also applies to a fetched tag, and it fails loudly
+# instead of silently producing an APK that installs nowhere.
+sed_files=$(grep -rl 'min_sdk_version = 34' vanadium/patches 2>/dev/null || true)
+if [ -n "$sed_files" ]; then
+    echo "$sed_files" | xargs sed -i 's/min_sdk_version = 34/min_sdk_version = 29/'
+    echo "  lowered minSdk in $(echo "$sed_files" | wc -l) patch(es)"
+fi
+if grep -rq 'min_sdk_version = 34' vanadium/patches 2>/dev/null; then
+    echo "FATAL: some patch still targets minSdk 34 - inspect vanadium/patches" >&2
+    exit 1
+fi
+grep -rq 'min_sdk_version = 29' vanadium/patches 2>/dev/null || {
+    echo "FATAL: no patch sets min_sdk_version = 29 - Vanadium changed shape" >&2; exit 1; }
+fi
+
 # ------------------------------------------------------------------ patches
 if [ "$ALREADY_PREPARED" != y ]; then
     log "applying Vanadium $VANADIUM_VERSION patches (minSdk 29; skipping: ${SKIP_PATCHES:-none})"
@@ -277,6 +324,18 @@ fi
 if [ "$rc" -ne 0 ]; then
     log "$ninja_target failed, trying system_webview_apk"
     autoninja -C "$out" system_webview_apk
+fi
+
+# Verify what we produced actually satisfies the backport, so a silent change in
+# Vanadium's patches cannot ship an APK that installs nowhere.
+if [ -f tools/verify_apk.py ]; then
+    log "verifying the built APKs"
+    for apk in $(find "$out/apks" -maxdepth 1 -name 'VanadiumWebView*.apk' | head -1) \
+               $(find "$out/apks" -maxdepth 1 -name 'VanadiumConfig*.apk' | head -1); do
+        pkg=$(basename "$apk" | grep -q Config && echo app.vanadium.config || echo "$WEBVIEW_PACKAGE_NAME")
+        python3 tools/verify_apk.py "$apk" --package "$pkg" --min-sdk 29 || {
+            echo "FATAL: $apk failed verification" >&2; exit 1; }
+    done
 fi
 
 echo "status=completed" >> "${GITHUB_OUTPUT:-/dev/null}"

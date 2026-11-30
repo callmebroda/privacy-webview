@@ -22,6 +22,11 @@ on:
         required: false
         default: ''
         type: string
+      vanadium_tag:
+        description: 'Vanadium release to build (blank = the vendored patch set)'
+        required: false
+        default: ''
+        type: string
       source_run_id:
         description: 'run id (blank = no resume)'
         required: false
@@ -54,6 +59,7 @@ jobs:
     secrets: inherit
     with:
       architecture: ${{ matrix.architecture }}
+      vanadium_tag: ${{ inputs.vanadium_tag }}
       chromium_source: ${{ inputs.chromium_source || 'github' }}
       source_run_id: ${{ inputs.source_run_id }}
       threads: ${{ fromJSON(inputs.threads || '0') }}
