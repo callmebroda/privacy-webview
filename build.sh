@@ -316,9 +316,8 @@ if true; then
         # disable_fieldtrial_testing_config, android_static_analysis, v8 drumbrake ...
         #
         # The four below are the only deviations, all forced by a 4-core / 16 GB runner:
-        echo 'use_thin_lto = false'          # ThinLTO linking needs far more RAM
-        echo 'is_cfi = false'                # compiler.gni asserts "CFI requires ThinLTO"
-        echo 'use_cfi_cast = false'          # only meaningful together with is_cfi
+        echo 'is_cfi = true'                 # CFI on; needs ThinLTO, which official builds
+        echo 'use_cfi_cast = true'           # enable by default - proven to link on a 16 GB runner
         echo 'use_siso = false'              # siso needs its own CIPD binary; use ninja
     } >> "$out/args.gn"
     log "args.gn"

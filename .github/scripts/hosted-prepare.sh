@@ -17,7 +17,7 @@ export DEBIAN_FRONTEND=noninteractive
 sudo apt-get -qq update
 sudo apt-get -qq install -y ccache zstd
 
-sudo fallocate -l 8G /mnt/swapfile
+sudo fallocate -l 16G /mnt/swapfile
 sudo chmod 600 /mnt/swapfile
 sudo mkswap -f /mnt/swapfile >/dev/null
 sudo swapon /mnt/swapfile

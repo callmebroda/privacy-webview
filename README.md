@@ -9,9 +9,9 @@
 > - **Backport, not a supported configuration.** It rebuilds Vanadium's own sources with
 >   `min_sdk_version` lowered from 34 to **29**. GrapheneOS does not support that; bugs
 >   found here are ours, not theirs.
-> - **Weakened hardening.** ThinLTO, CFI and siso are disabled so the build fits a
->   4-core / 16 GB CI runner. CFI is a real security mitigation — its absence is a
->   deliberate trade-off, not an oversight.
+> - **ThinLTO and CFI are on**, but the build is tuned for a 4-core / 16 GB CI runner
+>   with a 16 GB swapfile. siso stays off (ninja is used instead) — build speed only,
+>   no security effect.
 > - **No support, no warranty, no issue triage.** Issues are disabled on purpose.
 > - **Written with AI assistance.** The build scripts, the backport fixups and this
 >   documentation were produced with an AI assistant and validated only by CI runs and
@@ -36,7 +36,7 @@ copying their patches and rebuilding; there is no patch maintenance.
 | Main patches | `GrapheneOS/Vanadium` `patches/` — 304 applied, none skipped |
 | Subproject patches | `subprojects_patches/` — v8 (4) + search engines (3), applied by Vanadium's own gclient hook |
 | Hooks | Vanadium's `.gclient` — 21 filter-list downloads + subproject patcher |
-| Build args | Vanadium's `args.gn`, unchanged except: `use_thin_lto`, `is_cfi`, `use_cfi_cast`, `use_siso` = false |
+| Build args | Vanadium's `args.gn`, unchanged except `use_siso = false` (siso needs its own CIPD binary) |
 | minSdk | 34 → **29** (three lines in their patches) |
 | Targets | `vanadium_webview_apk` + `vanadium_config_apk` |
 
@@ -112,6 +112,6 @@ Known limitations, by design:
 - Browser-only Vanadium features do not exist here — DNT, Global Privacy Control, the
   WebRTC IP-handling toggle and adblock UI live in `chrome/`, which a WebView build does
   not compile.
-- CFI and ThinLTO are off (see above).
+- siso is off; ThinLTO and CFI are on.
 - Content blocking requires the optional config package; a hosts-based blocker such as
   AdAway covers the same ground without it.
