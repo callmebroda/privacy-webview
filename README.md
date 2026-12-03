@@ -9,9 +9,8 @@
 > - **Backport, not a supported configuration.** It rebuilds Vanadium's own sources with
 >   `min_sdk_version` lowered from 34 to **29**. GrapheneOS does not support that; bugs
 >   found here are ours, not theirs.
-> - **ThinLTO and CFI are on**, but the build is tuned for a 4-core / 16 GB CI runner
->   with a 16 GB swapfile. siso stays off (ninja is used instead) — build speed only,
->   no security effect.
+> - **CFI and ThinLTO are enabled**, matching Vanadium's own build configuration. Only
+>   `siso` (a build front-end) is disabled, which has no effect on the shipped binary.
 > - **No support, no warranty, no issue triage.** Issues are disabled on purpose.
 > - **Written with AI assistance.** The build scripts, the backport fixups and this
 >   documentation were produced with an AI assistant and validated only by CI runs and
@@ -104,14 +103,19 @@ previous build signed with a different key first.
 
 ## Status
 
-Verified working on Android 11 (API 30), arm64: provider loads, pages render, no crash.
-Safe Browsing is disabled and the UA is reduced, both observable from a page.
+Verified working on Android 11 (API 30), arm64: the provider loads, pages render, no crash.
+Safe Browsing is disabled and the user agent is reduced, both observable from a page.
 
-Known limitations, by design:
+## Known limitations
 
-- Browser-only Vanadium features do not exist here — DNT, Global Privacy Control, the
-  WebRTC IP-handling toggle and adblock UI live in `chrome/`, which a WebView build does
-  not compile.
-- siso is off; ThinLTO and CFI are on.
-- Content blocking requires the optional config package; a hosts-based blocker such as
-  AdAway covers the same ground without it.
+- **arm64 only.** No 32-bit build is produced.
+- **WebRTC is available and will expose local IPs.** Vanadium's "most private IP handling"
+  policy is a Chrome preference, not WebView code, so no WebView build receives it —
+  official Vanadium included. Block non-tunnelled UDP at the network layer if that matters.
+- **Browser-only Vanadium features are absent.** Do Not Track, Global Privacy Control, the
+  WebRTC toggle and the ad-block UI all live in `chrome/`, which a WebView build never
+  compiles.
+- **Content blocking needs the optional config package**, or a hosts-based blocker such as
+  AdAway covering the same ground.
+- **Selecting a non-system WebView provider needs root** plus a `config_webview_packages.xml`
+  overlay; there is no installer UI for it.
