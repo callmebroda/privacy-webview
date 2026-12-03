@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.92}
+VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.107}
 # Chromium bakes the WebView package name into its asset filenames
 # (assets/chrome_100_percent.pak+<package>+) so they cannot collide with the
 # embedding app. Renaming the package in the APK afterwards leaves those suffixes

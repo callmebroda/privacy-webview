@@ -48,7 +48,7 @@ index 0000000000000..af8397dc9f054
 +          [ "//build/config:toolchain_marker_" +
 +            get_label_info(android_secondary_abi_toolchain, "name") ]
 +    }
-+    min_sdk_version = 29
++    min_sdk_version = 34
 +    # TODO: Set back to 37 before M159 once fixes have landed in canary.
 +    # target_sdk_version = 37
 +

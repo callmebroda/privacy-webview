@@ -82,7 +82,7 @@ series → `gclient runhooks` (subproject patches + filter lists, which need
 
 ```
 export PATH=$PWD/depot_tools:$PATH
-./build-vanadium.sh                                  # arm64, Vanadium 158.0.8127.92
+./build-vanadium.sh                                  # arm64, Vanadium 158.0.8127.107
 SKIP_PATCHES="" ./build-vanadium.sh                  # apply everything, incl. config APK
 TARGET=system_webview_apk ./build-vanadium.sh        # stock WebView target
 ```

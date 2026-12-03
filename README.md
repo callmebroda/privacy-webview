@@ -31,8 +31,8 @@ copying their patches and rebuilding; there is no patch maintenance.
 
 | Piece | Source |
 |---|---|
-| Chromium | `chromium.googlesource.com/chromium/src.git` @ `158.0.8127.92` |
-| Main patches | `GrapheneOS/Vanadium` `patches/` — 304 applied, none skipped |
+| Chromium | `chromium.googlesource.com/chromium/src.git` @ `158.0.8127.107` |
+| Main patches | `GrapheneOS/Vanadium` `patches/` — 306 applied |
 | Subproject patches | `subprojects_patches/` — v8 (4) + search engines (3), applied by Vanadium's own gclient hook |
 | Hooks | Vanadium's `.gclient` — 21 filter-list downloads + subproject patcher |
 | Build args | Vanadium's `args.gn`, unchanged except `use_siso = false` (siso needs its own CIPD binary) |
