@@ -195,11 +195,36 @@ if [ "$ALREADY_PREPARED" != y ]; then
         [ "$skip" = yes ] && continue
         if git -C src -c user.name=build -c user.email=build@localhost am -q --whitespace=nowarn --keep-non-patch "$p"; then
             applied=$((applied + 1))
-        else
-            echo "FATAL: $base did not apply" >&2
-            git -C src am --abort || true
-            exit 42
+            continue
         fi
+        git -C src am --abort || true
+
+        # Vanadium's string-rebranding patches edit the per-locale .xtb translation files,
+        # which Chromium rewrites between revisions. A release tag and the commit Vanadium
+        # actually built from can disagree on those files, and then the patch no longer
+        # applies - even though nothing functional is at stake: a WebView never shows
+        # Chrome's UI strings. Apply what applies and reject the rest, but only tolerate
+        # rejections confined to translation files.
+        if git -C src apply -p1 --reject --whitespace=nowarn "$p" >/dev/null 2>&1 || true; then
+            bad=$(cd src && find . -name '*.rej' -printf '%P\n' 2>/dev/null \
+                  | grep -vE '^(\./)?chrome/.*/strings/translations/.*\.xtb\.rej$' \
+                  | grep -vE '^(\./)?components/.*/strings/.*\.xtb\.rej$' || true)
+            if [ -n "$bad" ]; then
+                echo "FATAL: $base did not apply (non-translation hunks rejected):" >&2
+                echo "$bad" | head -10 >&2
+                ( cd src && find . -name '*.rej' -delete )
+                exit 42
+            fi
+            rejcount=$(cd src && find . -name '*.rej' | wc -l)
+            if [ "$rejcount" -gt 0 ]; then
+                echo "::warning::$base: $rejcount translation hunk(s) rejected; strings stay unbranded (no effect on WebView)"
+                ( cd src && find . -name '*.rej' -delete )
+            fi
+            applied=$((applied + 1))
+            continue
+        fi
+        echo "FATAL: $base did not apply" >&2
+        exit 42
     done
     echo "applied $applied patches"
 
