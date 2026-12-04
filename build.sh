@@ -37,6 +37,14 @@ WEBVIEW_PACKAGE_NAME=${WEBVIEW_PACKAGE_NAME:-org.broda.webview}
 # ConfigInfo so only a config package signed by this key is trusted. Set to "" to skip
 # verification entirely.
 CONFIG_APK_CERTDIGEST=${CONFIG_APK_CERTDIGEST:-5859f4a978958f22b738fb141ab2b8626c728b327b7f99e7e76028d6de0afde4}
+# A dispatched VANADIUM_TAG has to be resolved *here*, before Chromium is fetched.
+# It used to be resolved in the fetch block further down, which runs after the Chromium
+# checkout - so a dispatched build fetched the vendored Chromium version and then applied
+# the newer Vanadium patches to it. That mismatch is what broke 158.0.8127.107.0.
+if [ -n "${VANADIUM_TAG:-}" ]; then
+    CHROMIUM_TAG="${VANADIUM_TAG%.0}"
+    VANADIUM_VERSION="${VANADIUM_TAG%.0}"
+fi
 CHROMIUM_TAG=${CHROMIUM_TAG:-$VANADIUM_VERSION}
 # All patches are applied. 0025 (the webview target) needs context lines that 0024
 # adds to vanadium/BUILD.gn, so nothing can be skipped without breaking the series.
@@ -157,8 +165,6 @@ src = src.replace("'tools/common/apply_subprojects_patches.py'", "'vanadium/tool
 src = src.replace("'subprojects_patches'", "'vanadium/subprojects_patches'")
 pathlib.Path(".gclient").write_text(src)
 GC
-    CHROMIUM_TAG="${VANADIUM_TAG%.0}"
-    VANADIUM_VERSION="${VANADIUM_TAG%.0}"
     # keep the release naming in step with what we are actually building
     sed -i "s/^chromium_version=.*/chromium_version=${CHROMIUM_TAG}/" .build_config 2>/dev/null || true
     sed -i "s/^ungoogled_chromium_version=.*/ungoogled_chromium_version=${CHROMIUM_TAG}/" .build_config 2>/dev/null || true
