@@ -72,6 +72,19 @@ jobs:
           fi
           cat /tmp/preflight.txt
 
+          # A failed build leaves no release, so without this the watcher would re-dispatch
+          # the same version every six hours and burn a ten-hour job each time.
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-hosted.yml/runs?per_page=40" \
+              > /tmp/runs.json
+          recent_fail=$(jq --arg v "${version}" \
+              '[.workflow_runs[] | select(.display_title | contains($v)) | select(.conclusion == "failure")] | length' \
+              /tmp/runs.json)
+          if [ "${recent_fail}" != "0" ]; then
+              echo "a build for ${version} already failed (${recent_fail} run(s) in the last 40) - not re-dispatching"
+              echo "fix the cause, then re-run the build by hand or delete this run's history"
+              exit 0
+          fi
+
           echo "dispatching build for Vanadium ${latest}"
           gh workflow run build-hosted.yml \
               -f architecture=arm64 \

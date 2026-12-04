@@ -1,5 +1,9 @@
 name: release build
 
+# Surfaces the version in the run list, which is how the watcher avoids re-dispatching
+# a version whose build already failed.
+run-name: release build (${{ inputs.vanadium_tag || github.ref_name }})
+
 on:
   push:
     tags: ['[0-9]+.[0-9]+.[0-9]+.[0-9]+-[0-9]+']
