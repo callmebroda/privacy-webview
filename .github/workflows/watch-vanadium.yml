@@ -36,9 +36,12 @@ jobs:
           version="${latest%.0}"          # 158.0.8127.92.0 -> 158.0.8127.92
           echo "latest Vanadium release: ${latest} (chromium ${version})"
 
-          # Already built? Our releases are tagged v<chromium version>-<revision>.
+          # Already built? Releases are tagged <chromium version>-<revision>, either bare
+          # (created by the build workflow, which uses the tag as the name) or with a
+          # leading "v" (created by hand). Matching only the v-prefixed form made the
+          # watcher rebuild a version whose release already existed.
           if gh release list --limit 100 --json tagName --jq '.[].tagName' \
-               | grep -q "^v${version}"; then
+               | grep -qE "^v?${version}([.-]|$)"; then
               echo "already released for ${version} - nothing to do"
               exit 0
           fi
