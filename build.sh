@@ -234,11 +234,24 @@ if [ "$ALREADY_PREPARED" != y ]; then
     done
     echo "applied $applied patches"
 
+    # Now that the tree carries Vanadium's patches (which create src/vanadium/...),
+    # run the hooks from Vanadium's .gclient: subproject patches for v8 and
+    # third_party/search_engines_data/resources, plus the adblock filter lists that the
+    # config APK embeds.
+    log "gclient runhooks (subproject patches + filter lists)"
+    if ! gclient runhooks; then
+        # 21 filter lists are downloaded from third-party mirrors; one flake should not
+        # throw away the fetch + sync + 304 patches. The hook is idempotent (it checks
+        # `git diff` before patching and overwrites the lists), so retry once.
+        log "runhooks failed, retrying once"
+        gclient runhooks
+    fi
     # Domain substitution (experimental branch): rewrite Google hostnames across the
     # tree the way ungoogled-chromium does, so code paths that would contact them cannot
     # resolve. Ungoogled's own tooling and lists, vendored under tools/domain_substitution;
     # the list is version-matched (Chromium 158.0.8127.107). Missing files are skipped by
-    # the tool itself. Runs after patching so Vanadium's files are covered too.
+    # the tool itself. Runs after the hooks, not before: runhooks fetches the AFDO
+    # profile from storage.googleapis.com, which substitution would make unresolvable.
     if [ "${DOMAIN_SUBSTITUTION:-y}" = y ]; then
         log "applying domain substitution"
         rm -f "$here/.domainsub-cache.tar.gz"
@@ -253,18 +266,6 @@ if [ "$ALREADY_PREPARED" != y ]; then
         fi
     fi
 
-    # Now that the tree carries Vanadium's patches (which create src/vanadium/...),
-    # run the hooks from Vanadium's .gclient: subproject patches for v8 and
-    # third_party/search_engines_data/resources, plus the adblock filter lists that the
-    # config APK embeds.
-    log "gclient runhooks (subproject patches + filter lists)"
-    if ! gclient runhooks; then
-        # 21 filter lists are downloaded from third-party mirrors; one flake should not
-        # throw away the fetch + sync + 304 patches. The hook is idempotent (it checks
-        # `git diff` before patching and overwrites the lists), so retry once.
-        log "runhooks failed, retrying once"
-        gclient runhooks
-    fi
     : > src/.vanadium-patched
 fi
 
