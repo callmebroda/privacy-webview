@@ -234,6 +234,25 @@ if [ "$ALREADY_PREPARED" != y ]; then
     done
     echo "applied $applied patches"
 
+    # Domain substitution (experimental branch): rewrite Google hostnames across the
+    # tree the way ungoogled-chromium does, so code paths that would contact them cannot
+    # resolve. Ungoogled's own tooling and lists, vendored under tools/domain_substitution;
+    # the list is version-matched (Chromium 158.0.8127.107). Missing files are skipped by
+    # the tool itself. Runs after patching so Vanadium's files are covered too.
+    if [ "${DOMAIN_SUBSTITUTION:-y}" = y ]; then
+        log "applying domain substitution"
+        rm -f "$here/.domainsub-cache.tar.gz"
+        ( cd src && python3 "$here/tools/domain_substitution/domain_substitution.py" apply \
+              -r "$here/tools/domain_substitution/domain_regex.list" \
+              -f "$here/tools/domain_substitution/domain_substitution.list" \
+              . ) || { echo "WARN: domain substitution failed; continuing without it" >&2; }
+        hits=$(grep -rl "qjz9zk" src/net src/components 2>/dev/null | wc -l)
+        echo "  substituted files under net/ and components/: $hits"
+        if [ "$hits" = 0 ]; then
+            echo "WARN: no substitutions landed - check the file list" >&2
+        fi
+    fi
+
     # Now that the tree carries Vanadium's patches (which create src/vanadium/...),
     # run the hooks from Vanadium's .gclient: subproject patches for v8 and
     # third_party/search_engines_data/resources, plus the adblock filter lists that the
@@ -347,6 +366,15 @@ if true; then
         # disable_fieldtrial_testing_config, android_static_analysis, v8 drumbrake ...
         #
         # The four below are the only deviations, all forced by a 4-core / 16 GB runner:
+        # Privacy: do not embed Google's official API keys (their build sets this too).
+        echo 'use_official_google_api_keys = false'
+        # Privacy: keep WebRTC's mDNS obfuscation on, so local IPs are replaced by .local
+        # names in ICE candidates instead of being handed to the page.
+        echo 'enable_mdns = true'
+        # Attack surface not needed by a WebView.
+        echo 'enable_arcore = false'
+        echo 'enable_vr = false'
+        echo 'enable_remoting = false'
         echo 'is_cfi = true'                 # CFI on; needs ThinLTO, which official builds
         echo 'use_cfi_cast = true'           # enable by default - proven to link on a 16 GB runner
         echo 'use_siso = false'              # siso needs its own CIPD binary; use ninja

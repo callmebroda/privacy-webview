@@ -149,3 +149,23 @@ official Chromium + ungoogled-chromium's patch set + Vanadium hardening + Bromit
 patches, hand-ported. It built a working `minSdk 29` WebView but required rebasing ~70-90
 patches on every Chromium release. It has been retired in favour of this recipe, which
 needs no patch maintenance. A git bundle of those branches is kept outside the repository.
+
+## Experimental branch: `experimental-privacy`
+
+Not merged into `master`. Four changes on top of the stock recipe:
+
+1. **`use_official_google_api_keys = false`** — Google's official API keys are not
+   compiled into the binary. Vanadium does not set this, so `master` embeds them.
+2. **Domain substitution** — ungoogled-chromium's tooling and lists (version-matched to
+   Chromium 158.0.8127.107), vendored under `tools/domain_substitution/`, applied after
+   patching. Google hostnames in the ~17k listed files are rewritten to `qjz9zk`
+   placeholders so they cannot resolve.
+3. **`enable_mdns = true`** — WebRTC local-IP obfuscation forced on, so ICE candidates
+   carry `.local` names instead of LAN addresses. RTCPeerConnection stays available;
+   disabling it outright (ungoogled's approach) breaks WebView apps that use calls.
+4. **`enable_arcore`, `enable_vr`, `enable_remoting` = false** — attack surface a WebView
+   never uses.
+
+Deliberately not taken from /e/OS Browser: its patch stack is written against Cromite and
+would have to be re-ported on every Vanadium bump. Their `is_cfi=false` and
+`enable_mdns=false` are not copied either — we keep CFI on and mDNS on.
