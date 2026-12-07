@@ -254,10 +254,18 @@ if [ "$ALREADY_PREPARED" != y ]; then
     # profile from storage.googleapis.com, which substitution would make unresolvable.
     if [ "${DOMAIN_SUBSTITUTION:-y}" = y ]; then
         log "applying domain substitution"
-        rm -f "$here/.domainsub-cache.tar.gz"
+        # Ungoogled's list rewrites bake_in_configs.py (which holds an origin whitelist)
+        # but not the JSON data it validates, so the whitelist and the data disagreed and
+        # the build failed with "origin not in whitelist". Substitute both sides.
+        ds_list="$here/.domainsub-list.txt"
+        cp "$here/tools/domain_substitution/domain_substitution.list" "$ds_list"
+        ( cd src && ls components/domain_reliability/baked_in_configs/*.json 2>/dev/null ) \
+            >> "$ds_list" || true
+        sort -u -o "$ds_list" "$ds_list"
+        echo "  substitution list: $(wc -l < "$ds_list") paths"
         ( cd src && python3 "$here/tools/domain_substitution/domain_substitution.py" apply \
               -r "$here/tools/domain_substitution/domain_regex.list" \
-              -f "$here/tools/domain_substitution/domain_substitution.list" \
+              -f "$ds_list" \
               . ) || { echo "WARN: domain substitution failed; continuing without it" >&2; }
         hits=$(grep -rl "qjz9zk" src/net src/components 2>/dev/null | wc -l)
         echo "  substituted files under net/ and components/: $hits"
