@@ -258,11 +258,17 @@ if [ "$ALREADY_PREPARED" != y ]; then
         # but not the JSON data it validates, so the whitelist and the data disagreed and
         # the build failed with "origin not in whitelist". Substitute both sides.
         ds_list="$here/.domainsub-list.txt"
-        cp "$here/tools/domain_substitution/domain_substitution.list" "$ds_list"
+        # Build the working list from ungoogled's, with one rule that removes a whole
+        # class of breakage: build-time Python scripts are not shipped in the APK, and
+        # several of them *validate* data that cannot be substituted (hash prefixes in a
+        # protobuf, for instance). Substituting a validator while its data stays real is
+        # what broke two builds in a row. So .py is skipped - except the one generator
+        # whose output does ship and whose data we substitute alongside it.
+        grep -v '\.py$' "$here/tools/domain_substitution/domain_substitution.list" > "$ds_list"
+        echo 'components/domain_reliability/bake_in_configs.py' >> "$ds_list"
         ( cd src && ls components/domain_reliability/baked_in_configs/*.json 2>/dev/null ) \
             >> "$ds_list" || true
         sort -u -o "$ds_list" "$ds_list"
-        echo "  substitution list: $(wc -l < "$ds_list") paths"
         ( cd src && python3 "$here/tools/domain_substitution/domain_substitution.py" apply \
               -r "$here/tools/domain_substitution/domain_regex.list" \
               -f "$ds_list" \
