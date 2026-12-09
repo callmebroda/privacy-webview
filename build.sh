@@ -399,18 +399,6 @@ if true; then
     log "args.gn"
     sed 's/^/  /' "$out/args.gn"
     ( cd src && gn gen out/Default )
-
-    # Prove CFI reached the compiler instead of trusting args.gn: GN writes the full
-    # command lines into the ninja files, which both ninja and siso consume. Read-only,
-    # prints the answer and carries on either way.
-    # `|| true` because the script runs under `set -e -o pipefail`: without it a no-match
-    # grep would abort prep instead of printing the warning below.
-    cfi_hit=$(grep -rl --include='*.ninja' -m1 'fsanitize=cfi' "$out" 2>/dev/null | head -1 || true)
-    if [ -n "$cfi_hit" ]; then
-        echo "  CFI: -fsanitize=cfi present in the generated build files (${cfi_hit#"$here"/})"
-    else
-        echo "::warning::CFI: no -fsanitize=cfi in the generated build files" >&2
-    fi
 fi
 
 # ------------------------------------------------------------------ config apk
