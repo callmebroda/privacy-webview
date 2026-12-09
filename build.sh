@@ -392,11 +392,23 @@ if true; then
         echo 'enable_remoting = false'
         echo 'is_cfi = true'                 # CFI on; needs ThinLTO, which official builds
         echo 'use_cfi_cast = true'           # enable by default - proven to link on a 16 GB runner
-        echo 'use_siso = false'              # siso needs its own CIPD binary; use ninja
+        # siso on, exactly as Vanadium sets it. autoninja picks the executor from this
+        # flag, so nothing else in the build changes.
+        echo 'use_siso = true'
     } >> "$out/args.gn"
     log "args.gn"
     sed 's/^/  /' "$out/args.gn"
     ( cd src && gn gen out/Default )
+
+    # Prove CFI reached the compiler instead of trusting args.gn: GN writes the full
+    # command lines into the ninja files, which both ninja and siso consume. Read-only,
+    # prints the answer and carries on either way.
+    cfi_hit=$(grep -rl --include='*.ninja' -m1 'fsanitize=cfi' "$out" 2>/dev/null | head -1)
+    if [ -n "$cfi_hit" ]; then
+        echo "  CFI: -fsanitize=cfi present in the generated build files (${cfi_hit#"$here"/})"
+    else
+        echo "::warning::CFI: no -fsanitize=cfi in the generated build files" >&2
+    fi
 fi
 
 # ------------------------------------------------------------------ config apk

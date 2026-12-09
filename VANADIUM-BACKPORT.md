@@ -169,3 +169,18 @@ Not merged into `master`. Four changes on top of the stock recipe:
 Deliberately not taken from /e/OS Browser: its patch stack is written against Cromite and
 would have to be re-ported on every Vanadium bump. Their `is_cfi=false` and
 `enable_mdns=false` are not copied either — we keep CFI on and mDNS on.
+
+## Experimental branch: `experimental-siso`
+
+Branched from `experimental-privacy`, one variable changed:
+
+- **`use_siso = true`** — exactly Vanadium's setting, so `autoninja` routes to siso
+  instead of ninja. Nothing else in the build changes; `use_remoteexec` stays unset, as
+  in Vanadium's args.
+
+Plus a read-only check right after `gn gen` that greps the generated ninja files for
+`fsanitize=cfi`, so a build log states whether CFI actually reached the compiler rather
+than merely being configured. It prints and continues either way.
+
+The point of the branch is measurement: compare `part-01` duration against the same part
+on `experimental-privacy`. Same tree, same runner, one flag different.
