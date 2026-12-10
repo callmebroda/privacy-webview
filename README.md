@@ -31,13 +31,29 @@ copying their patches and rebuilding; there is no patch maintenance.
 
 | Piece | Source |
 |---|---|
-| Chromium | `chromium.googlesource.com/chromium/src.git` @ `158.0.8127.107` |
-| Main patches | `GrapheneOS/Vanadium` `patches/` — 306 applied |
+| Chromium | `chromium.googlesource.com/chromium/src.git` @ `159.0.8154.58` |
+| Main patches | `GrapheneOS/Vanadium` `patches/` — 313 applied |
 | Subproject patches | `subprojects_patches/` — v8 (4) + search engines (3), applied by Vanadium's own gclient hook |
 | Hooks | Vanadium's `.gclient` — 21 filter-list downloads + subproject patcher |
-| Build args | Vanadium's `args.gn`, unchanged except `use_siso = false` (siso needs its own CIPD binary) |
+| Build args | Vanadium's `args.gn`, plus the privacy additions listed below |
 | minSdk | 34 → **29** (three lines in their patches) |
 | Targets | `vanadium_webview_apk` + `vanadium_config_apk` |
+
+### Additions beyond Vanadium's own recipe
+
+- **Domain substitution** — ungoogled-chromium's tooling and version-matched lists are
+  vendored under `tools/domain_substitution/` and applied after the gclient hooks, so
+  Google hostnames baked into the source are rewritten to `qjz9zk` placeholders and
+  cannot resolve. Build-time `.py` scripts are excluded: they never ship, and several
+  validate data that cannot be substituted.
+- **`use_official_google_api_keys = false`** — Google's official API keys are not compiled
+  in.
+- **`enable_mdns = true`** — WebRTC local-IP obfuscation forced on, so ICE candidates
+  carry `.local` names instead of LAN addresses.
+- **`enable_arcore`, `enable_vr`, `enable_remoting` = false** — attack surface a WebView
+  never uses.
+- **`use_siso = true`** — Vanadium's own setting; `autoninja` routes to siso. Measured at
+  ~20% off the wall-clock build time on the 4-core runner (four parts instead of six).
 
 ## Backport fixups
 
@@ -109,9 +125,13 @@ Safe Browsing is disabled and the user agent is reduced, both observable from a 
 ## Known limitations
 
 - **arm64 only.** No 32-bit build is produced.
-- **WebRTC is available and will expose local IPs.** Vanadium's "most private IP handling"
-  policy is a Chrome preference, not WebView code, so no WebView build receives it —
-  official Vanadium included. Block non-tunnelled UDP at the network layer if that matters.
+- **WebRTC is available.** `RTCPeerConnection` is not disabled, because doing so breaks
+  WebView apps that use calls. mDNS obfuscation is forced on, so ICE candidates carry
+  `.local` names rather than LAN addresses, but Vanadium's "most private IP handling"
+  policy is a Chrome preference and never reaches a WebView — official Vanadium included.
+- **Domain substitution can break a page that expects a Google endpoint to resolve.** That
+  is the point of it; a hosts-based blocker or the config package are the alternatives if
+  you hit one.
 - **Browser-only Vanadium features are absent.** Do Not Track, Global Privacy Control, the
   WebRTC toggle and the ad-block UI all live in `chrome/`, which a WebView build never
   compiles.

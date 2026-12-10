@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-VANADIUM_VERSION=${VANADIUM_VERSION:-158.0.8127.107}
+VANADIUM_VERSION=${VANADIUM_VERSION:-159.0.8154.58}
 # Chromium bakes the WebView package name into its asset filenames
 # (assets/chrome_100_percent.pak+<package>+) so they cannot collide with the
 # embedding app. Renaming the package in the APK afterwards leaves those suffixes
@@ -246,10 +246,10 @@ if [ "$ALREADY_PREPARED" != y ]; then
         log "runhooks failed, retrying once"
         gclient runhooks
     fi
-    # Domain substitution (experimental branch): rewrite Google hostnames across the
+    # Domain substitution: rewrite Google hostnames across the
     # tree the way ungoogled-chromium does, so code paths that would contact them cannot
     # resolve. Ungoogled's own tooling and lists, vendored under tools/domain_substitution;
-    # the list is version-matched (Chromium 158.0.8127.107). Missing files are skipped by
+    # the list is version-matched (Chromium 159.0.8154.58). Missing files are skipped by
     # the tool itself. Runs after the hooks, not before: runhooks fetches the AFDO
     # profile from storage.googleapis.com, which substitution would make unresolvable.
     if [ "${DOMAIN_SUBSTITUTION:-y}" = y ]; then

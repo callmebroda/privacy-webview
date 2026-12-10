@@ -82,7 +82,7 @@ series → `gclient runhooks` (subproject patches + filter lists, which need
 
 ```
 export PATH=$PWD/depot_tools:$PATH
-./build-vanadium.sh                                  # arm64, Vanadium 158.0.8127.107
+./build-vanadium.sh                                  # arm64, Vanadium 159.0.8154.58
 SKIP_PATCHES="" ./build-vanadium.sh                  # apply everything, incl. config APK
 TARGET=system_webview_apk ./build-vanadium.sh        # stock WebView target
 ```
@@ -157,7 +157,7 @@ Not merged into `master`. Four changes on top of the stock recipe:
 1. **`use_official_google_api_keys = false`** — Google's official API keys are not
    compiled into the binary. Vanadium does not set this, so `master` embeds them.
 2. **Domain substitution** — ungoogled-chromium's tooling and lists (version-matched to
-   Chromium 158.0.8127.107), vendored under `tools/domain_substitution/`, applied after
+   Chromium 159.0.8154.58), vendored under `tools/domain_substitution/`, applied after
    patching. Google hostnames in the ~17k listed files are rewritten to `qjz9zk`
    placeholders so they cannot resolve.
 3. **`enable_mdns = true`** — WebRTC local-IP obfuscation forced on, so ICE candidates
@@ -184,3 +184,9 @@ than merely being configured. It prints and continues either way.
 
 The point of the branch is measurement: compare `part-01` duration against the same part
 on `experimental-privacy`. Same tree, same runner, one flag different.
+
+## Branch state
+
+`experimental-privacy` and `experimental-siso` have been promoted into `master`: domain
+substitution, the privacy args and siso are now the default recipe. The two branches are
+kept as history.
