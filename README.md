@@ -1,5 +1,9 @@
 # Vanadium WebView — backport for Android 10+ (API 29)
 
+[![Latest release](https://img.shields.io/github/v/release/callmebroda/privacy-webview?label=latest%20release)](https://github.com/callmebroda/privacy-webview/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
+[![Chromium](https://img.shields.io/badge/chromium-159.0.8154-blue)](https://github.com/GrapheneOS/Vanadium)
+
 > [!CAUTION]
 > **Unofficial, unsupported, personal build. Read this first.**
 >
