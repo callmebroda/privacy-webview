@@ -40,8 +40,18 @@ jobs:
           # (created by the build workflow, which uses the tag as the name) or with a
           # leading "v" (created by hand). Matching only the v-prefixed form made the
           # watcher rebuild a version whose release already existed.
-          if gh release list --limit 100 --json tagName --jq '.[].tagName' \
-               | grep -qE "^v?${version}([.-]|$)"; then
+          # Fail-safe: a lookup that errors or returns nothing must not read as
+          # "never built". That is how a duplicate 25-hour build got dispatched on
+          # 2026-12-21 for a version whose release already existed.
+          if ! tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName'); then
+              echo "cannot list releases - not dispatching"
+              exit 0
+          fi
+          if [ -z "${tags}" ]; then
+              echo "release list came back empty - not dispatching"
+              exit 0
+          fi
+          if printf '%s\n' "${tags}" | grep -qE "^v?${version}([.-]|$)"; then
               echo "already released for ${version} - nothing to do"
               exit 0
           fi
